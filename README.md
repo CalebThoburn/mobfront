@@ -62,6 +62,7 @@ Each map is generated from its seed using layered noise for continentalness, pea
 - plains, forest, birch forest, taiga and snowy plains
 - desert and badlands
 - stony mountains with snow caps
+- one **swamp**: dark mud and grass with shallow pools and a few oaks, placed so the trip is as even as possible for every base. It's the only place the Void can build a **Redstone Farm**
 - winding rivers with fords
 
 **Size.** The Overworld is 88×88 tiles (about 176 blocks across). Bases sit on a circle around the centre, **60 tiles apart**, well under a minute's march. The Nether (120×120) and the End (40×40) are separate regions reached through portals. **Trees don't block movement**: mobs push through a wood at half speed, and paths go round it when that's quicker.
@@ -137,6 +138,8 @@ Buildings:
 | Hourglass Creeper Farm | Creepers | 300 planks | The early, cheap creeper farm: an hourglass-shaped platform under a trapdoor roof, two cats on carpets scaring creepers into a campfire channel. ~190 creepers/hour (one guide reports a stack of gunpowder in 20 minutes), a quarter of the full Creeper Farm. The real build's hoppers and chests are left out: drops are picked up by hand |
 | Creeper Farm | Creepers | 800 planks |
 | Zombie Spawner Farm | Zombies only, start with one (can't be built) | — |
+| Redstone Farm | Endermen, in the swamp only, after the Redstone Farm research | 80 planks, 78 cobblestone, 6 iron, 6 redstone, 10 string | A witch hut on stilts with spawning platforms. A tripwire trips 2 Dispensers that wash witches off, and 4 Pistons sweep them into the kill chamber. 4–6 Redstone about every 45 s (~400/hour). The cost covers 4 Pistons, 2 Dispensers with bows (3 String each), 2 Tripwire Hooks and the tripwire |
+| Super Smelter | Endermen, after Super Smelters | 64 cobblestone, 5 iron, 16 planks | A hopper-fed bank of furnaces: smelts 4× as fast as a Crafting Station |
 | Iron Farm | Everyone, inside a village only | 64 planks, 32 cobblestone | Villagers in pods, a caged zombie and a lava blade: an iron golem about every 45 s, 3-5 Iron Ingots each (~320/hour) |
 | Nether Portal | Everyone | 10 lava buckets, 1 water bucket |
 | Cobblestone Generator | Endermen | 16 stone, 6 iron (two buckets) | Endless cobblestone, 2 miners at a time |
@@ -178,7 +181,7 @@ Mobs of your kind join you. Everything else is killed and its real drops go into
 | Mining | Normal pickaxe drops | Creepers can't dig or chop at all: **everything is mined by blowing it up**. In a Mine one creeper blasts 27 blocks and dies (1/3 drop, as in a real explosion); others haul. On the surface (trees, sand, ore, wheat) right-clicking a resource sends the group: one creeper walks up and explodes, breaking every resource node in its blast radius (a felled tree or crop drops all of itself, stone and ore a third), and the rest carry the pile of drops home. They always carry home any drops lying there first, then blow up the next one nearby, even a creeper sent alone (its drops wait in a pile for the next creeper you send). A creeper about to blow walks to the spot where its blast breaks the most, often right into the middle of a wood. A big crew works as a team: once the drops are carried, it fires a **volley**, one blaster for every four creepers going off together at separate spots (each only where it breaks at least 4 trees), while the rest carry. In a crew of four or more, a new volley waits until three empty-handed carriers are back on site. Computer players work in pairs and keep the carrier alive. Village chests are opened by hand | 2× faster, but silk touch: smelt ore blocks; cobblestone from a generator |
 | Mobs from | Mob Farm (~95/hour each) | Creeper Farm (~700/hour each) | Mob Farm (~10/hour each) |
 | Strength | Many sturdy, cheap mobs | **Stealth** (hidden beyond 6 tiles); explosions wreck groups and buildings | **Blink** teleport, fast theft, 40 HP and 7 damage; buildings build themselves |
-| Weakness | **Burns in direct sun** (1 HP/s, and keeps burning 3 s after reaching shade; not at night or in rain). Only a Roof overhead or being underground shades it; standing next to buildings doesn't (research: Iron Helmets, Husks) | Every explosion costs a mob | **Rain hurts** unless underground or near its buildings (research: Carved Pumpkins) |
+| Weakness | **Burns in direct sun** (1 HP/s, and keeps burning 3 s after reaching shade; not at night or in rain). Only a Roof overhead or being underground shades it; standing next to buildings doesn't (research: Iron Helmets, Husks) | Every explosion costs a mob | **Rain hurts** (1 HP/s) unless under a Roof or down a mine; standing next to buildings doesn't help (research: Carved Pumpkins) |
 
 Your mobs never drop an order to find cover. Idle burning zombies walk to the nearest Roof (within 40 tiles); idle wet endermen go next to a building.
 
@@ -195,10 +198,13 @@ Open it with **Research Tree** on a Redstone Workshop (just before Deconstruct),
 | ⚒️ Tools & Armor (everyone) | **Buckets** (fill lava and water buckets for a Nether Portal; Make Obsidian by pouring water on lava) → **Iron Armor** (+25% HP) → **Diamond Pickaxes** (mine 50% faster) → **Diamond Armor** (another +25%) |
 | ★ Zombies | **Shields** (unlocks Shield Zombies) → **Iron Helmets** (no burning) → **Chicken Jockeys** (babies ride chickens: +40% speed, 1 in 5 zombies is a baby) → **Husks** (never burn, +4 HP, hits give Hunger: target 40% slower for 3 s) |
 | ★ Creepers | **Courage** (creepers may enter villages) → **Totem Creepers** (survive their first explosion at full health) → **Charged Creepers** (power 3 → 6: twice the radius and damage). Side branches: Camouflage, Short Fuse, Obsidian Walls |
-| ★ Endermen | **TNT Cannons** (unlocks the building) → **Super Smelters** (furnaces 4× faster). Side branches: Carved Pumpkins, Pearl Mastery, Silent Hands |
+| ★ Endermen | **TNT Cannons** (unlocks the building) → **Super Smelters** (unlocks the Super Smelter building). Side branches: Carved Pumpkins, **Redstone Farm** (unlocks the witch farm), Silent Hands |
 | ✨ Enchanting (everyone) | **Efficiency III** (gathering and mining 33% faster) → **Looting III** → **Protection IV** (20% less damage) |
 
-**Villages and cats.** Every village is assumed to be full of cats (they aren't drawn as mobs). Creepers without the Courage research can't set foot in a village at all, so they can't loot its chests or build an Iron Farm there.
+**Villages, cats and golems.** Each village has **3 cats** and **1 Iron Golem**.
+
+- **Cats:** Creepers without the Courage research can't set foot in a village, and they run from any cat within 9 tiles (it used to be 6). Right-click a cat with any mobs to **tame** it (creepers need Courage). A tamed cat wears a collar in your colour, walks to your base and lives there, bringing you **1 String every morning**. It also keeps enemy creepers without Courage at a distance. Anyone who reaches it can tame it away to their own base.
+- **The Iron Golem** (100 HP, hits for 7–21) attacks any mob that comes into its village. It takes about six mobs to kill. Right-click it to attack, and whoever kills it gets 3–5 Iron Ingots. It doesn't come back, which opens the village for an Iron Farm and the cats.
 
 **Zombie units.** 1 in 20 new zombies is a **Zombie Leader**: it glows green, rolls 2-5x a zombie's health, and every time it's hurt there's a 3 in 4 chance another zombie joins it. The Horde starts with one. After the **Shields** research, set a zombie farm to **Shield Zombies** (each costs 1 Iron Ingot + 6 Planks; when you can't pay, a plain zombie comes out instead). A Shield Zombie takes no damage at all from the front.
 

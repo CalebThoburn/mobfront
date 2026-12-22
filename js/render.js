@@ -4,10 +4,10 @@
 import * as THREE from 'three';
 import { G, R, UNITS, BUILDINGS, OBJECTIVES, DAY_LENGTH, NIGHT_START, FACTIONS, BLOCK, CHUNK as D_CHUNK, DIMS, dimAt, CARRY_KEYS, POINT_KEYS } from './data.js';
 import { blockMat, tex } from './textures.js';
-import { BOX, unitModel, catModel, chickenModel, buildingModel, buildingStaged, villageHouse, villageWell, eggModel, discModel, starModel, boatModel, sheepModel, cowModel, beaconModel, bigMushroom, cmat, blockBoxGeo, mergeGeos } from './models.js';
+import { BOX, unitModel, catModel, golemModel, chickenModel, buildingModel, buildingStaged, villageHouse, villageWell, eggModel, discModel, starModel, boatModel, sheepModel, cowModel, beaconModel, bigMushroom, cmat, blockBoxGeo, mergeGeos } from './models.js';
 
-const TOP_KEY = { [G.GRASS]: 'grass', [G.SAND]: 'sand', [G.DIRT]: 'dirt', [G.MYCELIUM]: 'mycelium', [G.OBSIDIAN]: 'obsidian', [G.NETHERRACK]: 'netherrack', [G.GRAVEL]: 'gravel', [G.SNOW]: 'snow', [G.STONE]: 'stone', [G.PODZOL]: 'podzol', [G.RED_SAND]: 'red_sand', [G.SOUL_SAND]: 'soul_sand', [G.END_STONE]: 'endstone', [G.BLACKSTONE]: 'blackstone', [G.NETHER_BRICK]: 'nether_bricks', [G.STONE_BRICK]: 'stonebrick', [G.PATH]: 'path', [G.FARMLAND]: 'farmland', [G.WARPED_NYLIUM]: 'warped_nylium' };
-const FILL_KEY = { grass: 'dirt', snow: 'dirt', mycelium: 'dirt', dirt: 'dirt', sand: 'sand', obsidian: 'stone', netherrack: 'netherrack', gravel: 'stone', stone: 'stone', podzol: 'dirt', red_sand: 'terracotta', soul_sand: 'netherrack', endstone: 'endstone', blackstone: 'blackstone', nether_bricks: 'netherrack', stonebrick: 'stone', path: 'dirt', farmland: 'dirt', warped_nylium: 'netherrack' };
+const TOP_KEY = { [G.GRASS]: 'grass', [G.SAND]: 'sand', [G.DIRT]: 'dirt', [G.MYCELIUM]: 'mycelium', [G.OBSIDIAN]: 'obsidian', [G.NETHERRACK]: 'netherrack', [G.GRAVEL]: 'gravel', [G.SNOW]: 'snow', [G.STONE]: 'stone', [G.PODZOL]: 'podzol', [G.RED_SAND]: 'red_sand', [G.SOUL_SAND]: 'soul_sand', [G.END_STONE]: 'endstone', [G.BLACKSTONE]: 'blackstone', [G.NETHER_BRICK]: 'nether_bricks', [G.STONE_BRICK]: 'stonebrick', [G.PATH]: 'path', [G.FARMLAND]: 'farmland', [G.WARPED_NYLIUM]: 'warped_nylium', [G.SWAMP]: 'swamp' };
+const FILL_KEY = { grass: 'dirt', snow: 'dirt', mycelium: 'dirt', dirt: 'dirt', sand: 'sand', obsidian: 'stone', netherrack: 'netherrack', gravel: 'stone', stone: 'stone', podzol: 'dirt', red_sand: 'terracotta', soul_sand: 'netherrack', endstone: 'endstone', blackstone: 'blackstone', nether_bricks: 'netherrack', stonebrick: 'stone', path: 'dirt', farmland: 'dirt', warped_nylium: 'netherrack', swamp: 'dirt' };
 const DEEP_KEY = { over: 'stone', nether: 'netherrack', end: 'endstone' };
 const SKY = { nether: '#3a0e0a', end: '#0e0a18' };
 const WATER_Y = 0.8;
@@ -1036,6 +1036,29 @@ export class Renderer {
     for (const [id, e] of this.piles) if (!seen.has(id)) { this.scene.remove(e.g); this.piles.delete(id); }
   }
 
+  // village Iron Golems (neutral: they fight anyone in their village)
+  syncGolems(list) {
+    this.golems ||= new Map();
+    const seen = new Set();
+    for (const [id, x, y, face, hp, maxHp, atk, moving] of list) {
+      seen.add(id);
+      let g = this.golems.get(id);
+      if (!g) {
+        g = golemModel();
+        const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.12), new THREE.MeshBasicMaterial({ color: '#222', depthTest: false }));
+        const fg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.12), new THREE.MeshBasicMaterial({ color: '#e0e0e0', depthTest: false }));
+        bg.renderOrder = 998; fg.renderOrder = 999;
+        g.bar = new THREE.Group(); g.bar.add(bg, fg); g.fg = fg; g.bar.visible = false;
+        this.scene.add(g.root, g.bar);
+        g.x = x; g.y = y; g.id = id;
+        this.golems.set(id, g);
+      }
+      g.tx = x; g.ty = y; g.face = face; g.atk = atk; g.moving = moving; g.hp = hp; g.maxHp = maxHp;
+      if (Math.hypot(g.x - x, g.y - y) > 3) { g.x = x; g.y = y; }
+    }
+    for (const [id, g] of this.golems) if (!seen.has(id)) { this.scene.remove(g.root, g.bar); this.golems.delete(id); }
+  }
+
   syncCats(list) {
     this.cats ||= [];
     while (this.cats.length < list.length) { const c = catModel(); this.scene.add(c.root); this.cats.push(c); }
@@ -1044,7 +1067,10 @@ export class Renderer {
       c.root.visible = !!d;
       if (!d) return;
       const gy = this.groundY(d[0], d[1]);
-      c.tx = d[0]; c.ty = d[1]; c.moving = d[3];
+      c.tx = d[0]; c.ty = d[1]; c.moving = d[3]; c.id = d[5];
+      const own = d[4] >= 0 && this.players[d[4]];
+      c.collar.visible = !!own;
+      if (own) c.collar.material.color.set(own.color);
       if (c.x === undefined || Math.hypot(c.x - d[0], c.y - d[1]) > 3) { c.x = d[0]; c.y = d[1]; }
       c.gy = gy; c.face = d[2];
     });
@@ -1106,6 +1132,7 @@ export class Renderer {
     if (snap.mc?.length) this.applyMapChanges(snap.mc);
     this.syncUnits(snap.u, visibleFn);
     if (snap.cats) this.syncCats(snap.cats);
+    this.syncGolems(snap.golems || []);
     this.syncPiles(snap.piles || []);
     this.syncBuildings(snap.b);
     this.objState = snap.o;
@@ -1358,6 +1385,22 @@ export class Renderer {
       mk.mesh.scale.setScalar(Math.max(0.01, mk.t * 1.5));
       mk.mesh.material.opacity = Math.min(1, mk.t * 2);
       if (mk.t <= 0) { this.scene.remove(mk.mesh); this.markers.splice(i, 1); }
+    }
+    // golems
+    for (const g of (this.golems || new Map()).values()) {
+      g.x += (g.tx - g.x) * k; g.y += (g.ty - g.y) * k;
+      const gy = this.groundY(g.x, g.y);
+      g.root.position.set(g.x, gy, g.y);
+      g.root.rotation.y = -g.face;
+      const sw = g.moving ? Math.sin(this.time * 6) * 0.5 : 0;
+      g.legs[0].rotation.z = sw; g.legs[1].rotation.z = -sw;
+      const lift = g.atk ? -1.6 : 0;
+      g.arms[0].rotation.z = -sw * 0.6 + lift; g.arms[1].rotation.z = sw * 0.6 + lift;
+      g.bar.visible = g.hp < g.maxHp;
+      if (g.bar.visible) {
+        g.bar.position.set(g.x, gy + 2.6, g.y); g.bar.quaternion.copy(this.camera.quaternion);
+        const f = Math.max(0, g.hp / g.maxHp); g.fg.scale.x = f; g.fg.position.x = -(1 - f) / 2;
+      }
     }
     // cats
     for (const c of this.cats || []) {

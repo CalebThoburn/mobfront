@@ -40,7 +40,7 @@ const SMELT_STATUS = { iron: 'smelting iron', gold: 'smelting gold', stone: 'sme
 const MINI_COLORS = {
   [G.GRASS]: '#5fa83a', [G.SAND]: '#dccf9b', [G.WATER]: '#3a63c9', [G.DIRT]: '#866043', [G.MYCELIUM]: '#7a6a78',
   [G.OBSIDIAN]: '#2a1d40', [G.NETHERRACK]: '#7a2a2a', [G.GRAVEL]: '#8a8480', [G.SNOW]: '#eef4f8', [G.STONE]: '#8d8d8d', [G.PODZOL]: '#6a4a24', [G.RED_SAND]: '#c46a2a',
-  [G.VOID]: '#05040a', [G.LAVA]: '#e8661a', [G.SOUL_SAND]: '#5a4232', [G.WARPED_NYLIUM]: '#1f6e66', [G.END_STONE]: '#dbdea0', [G.BLACKSTONE]: '#2a2528', [G.NETHER_BRICK]: '#4a1e22', [G.STONE_BRICK]: '#7a7a7a', [G.PATH]: '#9a7a46', [G.FARMLAND]: '#5a3a1e',
+  [G.VOID]: '#05040a', [G.LAVA]: '#e8661a', [G.SOUL_SAND]: '#5a4232', [G.WARPED_NYLIUM]: '#1f6e66', [G.SWAMP]: '#4a5e2a', [G.END_STONE]: '#dbdea0', [G.BLACKSTONE]: '#2a2528', [G.NETHER_BRICK]: '#4a1e22', [G.STONE_BRICK]: '#7a7a7a', [G.PATH]: '#9a7a46', [G.FARMLAND]: '#5a3a1e',
 };
 
 function fmtN(n) { return n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + 'k' : String(n); }
@@ -253,6 +253,7 @@ export class Game {
     if (def.over && dim !== 'over') return false;
     if (def.village) { for (let y = ty; y < ty + s; y++) for (let x = tx; x < tx + s; x++) if (x < 0 || y < 0 || x >= N || y >= N || !this.villageAt[y * N + x]) return false; }
     if (def.warped) { let k = 0; for (let y = ty; y < ty + s; y++) for (let x = tx; x < tx + s; x++) if (x >= 0 && y >= 0 && x < N && y < N && m.ground[y * N + x] === G.WARPED_NYLIUM) k++; if (k * 2 <= s * s) return false; }
+    if (def.swamp) { let k = 0; for (let y = ty; y < ty + s; y++) for (let x = tx; x < tx + s; x++) if (x >= 0 && y >= 0 && x < N && y < N && m.ground[y * N + x] === G.SWAMP) k++; if (k * 2 <= s * s) return false; }
     if (def.portal && dim === 'end') return false;
     if (def.needsStar && this.snap.o.star?.s !== this.myId) return false;
     for (let y = ty; y < ty + s; y++) for (let x = tx; x < tx + s; x++) {
@@ -722,6 +723,22 @@ export class Game {
     return null;
   }
 
+  // a village cat or Iron Golem under the cursor (they aren't anyone's units)
+  critterAt(mx, my) {
+    const R = this.renderer, zoomK = 13 / R.viewSize;
+    let best = null, bd = Infinity;
+    for (const g of (R.golems || new Map()).values()) {
+      const s = R.toScreen(g.x, g.y, R.groundY(g.x, g.y) + 1.2), d = Math.hypot(s.x - mx, s.y - my);
+      if (d < 36 * zoomK + 8 && d < bd) { bd = d; best = { kind: 'golem', id: g.id, x: g.x, y: g.y }; }
+    }
+    for (const c of R.cats || []) {
+      if (!c.root.visible || c.id === undefined) continue;
+      const s = R.toScreen(c.x, c.y, c.gy + 0.25), d = Math.hypot(s.x - mx, s.y - my);
+      if (d < 16 * zoomK + 8 && d < bd) { bd = d; best = { kind: 'cat', id: c.id, x: c.x, y: c.y }; }
+    }
+    return best;
+  }
+
   rightClick(e) {
     this.queueMod = !!e.shiftKey;
     try { this.rightClickInner(e); } finally { this.queueMod = false; }
@@ -739,6 +756,12 @@ export class Game {
         const rx = tr ? tr.x + 0.5 : p.x, ry = tr ? tr.y + 0.5 : p.y;
         this.send({ c: 'rally', bid: b[0], x: rx, y: ry }); this.renderer.orderMarker(rx, ry, '#ffffff');
       }
+      return;
+    }
+    const cr = (!t || t.kind === 'b') && this.critterAt(e.clientX, e.clientY);
+    if (cr) {
+      if (cr.kind === 'cat') { this.send({ c: 'tame', ids, cat: cr.id }); this.renderer.orderMarker(cr.x, cr.y, '#7ed957'); this.sfx('order'); }
+      else { this.send({ c: 'attack', ids, target: cr.id }); this.renderer.orderMarker(cr.x, cr.y, '#ff4444'); this.sfx('attack'); }
       return;
     }
     if (t?.kind === 'o') {

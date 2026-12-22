@@ -295,6 +295,35 @@ export function generateMap(seed) {
   }
   feat.lava = lavaPools;
 
+  // --- the swamp: dark mud and grass with shallow pools and a few oaks. The only place the Void can build
+  // a Redstone Farm (witch hut), so it goes where the trip is most even for all three bases.
+  {
+    const SR = 7;
+    let best = null, bs = Infinity;
+    for (let y = SR; y < OW - SR; y++) for (let x = SR; x < OW - SR; x++) {
+      const i = idx(x, y);
+      if (!isLand(i) || height[i] > 3 || biome[i] === BIOME.MOUNTAINS || protect[i]) continue;
+      if (!far(x, y, starts, 20) || !far(x, y, villages, SR + 7) || !far(x, y, lavaPools, SR + 4)) continue;
+      if (Math.hypot(x - sh.x, y - sh.y) < SR + 4 || Math.hypot(x - isl.x, y - isl.y) < SR + 6 || Math.hypot(x - sheepStart.x, y - sheepStart.y) < SR + 3) continue;
+      let land = 0, tot = 0;
+      for (let dy = -SR; dy <= SR; dy += 2) for (let dx = -SR; dx <= SR; dx += 2) { tot++; if (inb(x + dx, y + dy) && isLand(idx(x + dx, y + dy))) land++; }
+      if (land < tot * 0.8) continue;
+      const ds = starts.map(s => Math.hypot(s.x - x, s.y - y));
+      const score = Math.max(...ds) - Math.min(...ds) + rng() * 2;
+      if (score < bs) { bs = score; best = { x, y }; }
+    }
+    if (best) {
+      disc(best.x + 0.5, best.y + 0.5, SR + 1, (x, y, i, d) => {
+        if (!isLand(i) || protect[i] || block[i] || height[i] > 3 || ground[i] === G.STONE_BRICK || ground[i] === G.LAVA || ground[i] === G.PATH) return;
+        if (d > SR + (detail(x * 0.8, y * 0.8) - 0.5) * 3) return;
+        biome[i] = BIOME.SWAMP; ground[i] = G.SWAMP; height[i] = 1; res[i] = 0; amt[i] = 0; tree[i] = 0; decor[i] = 0;
+        if (d > 3 && d < SR - 1 && detail(x * 1.7 + 11, y * 1.7) < 0.36) { ground[i] = G.WATER; height[i] = 0; }   // shallow pools (never in the middle)
+      });
+      best.r = SR;
+    }
+    feat.swamp = best;
+  }
+
   // --- beaches: sand where low land touches water
   for (let y = 0; y < OW; y++) for (let x = 0; x < OW; x++) {
     const i = idx(x, y);
@@ -311,8 +340,8 @@ export function generateMap(seed) {
   // --- vegetation by biome
   const nearStart = (x, y, r) => starts.some(s => Math.hypot(s.x - x, s.y - y) < r);
   const nearVillage = (x, y) => villages.some(v => Math.hypot(v.x - x, v.y - y) < 15);
-  const keep = (x, y) => nearStart(x, y, 9) || Math.hypot(x - sh.x, y - sh.y) < 5 || ground[idx(x, y)] === G.MYCELIUM || nearVillage(x, y);
-  const TREE_DENSITY = { [BIOME.FOREST]: 0.42, [BIOME.BIRCH]: 0.36, [BIOME.TAIGA]: 0.3, [BIOME.SNOWY]: 0.04, [BIOME.PLAINS]: 0.025, [BIOME.MOUNTAINS]: 0.02 };
+  const keep = (x, y) => nearStart(x, y, 9) || Math.hypot(x - sh.x, y - sh.y) < 5 || (feat.swamp && Math.hypot(x - feat.swamp.x, y - feat.swamp.y) < 3.5) || ground[idx(x, y)] === G.MYCELIUM || nearVillage(x, y);
+  const TREE_DENSITY = { [BIOME.FOREST]: 0.42, [BIOME.BIRCH]: 0.36, [BIOME.TAIGA]: 0.3, [BIOME.SNOWY]: 0.04, [BIOME.PLAINS]: 0.025, [BIOME.MOUNTAINS]: 0.02, [BIOME.SWAMP]: 0.09 };
   for (let y = 0; y < OW; y++) for (let x = 0; x < OW; x++) {
     const i = idx(x, y);
     if (!isLand(i) || ground[i] === G.LAVA || block[i] || res[i] || ground[i] === G.PATH || ground[i] === G.FARMLAND) continue;
@@ -330,6 +359,7 @@ export function generateMap(seed) {
     if (b === BIOME.PLAINS) decor[i] = r < 0.22 ? DECOR.GRASS : r < 0.26 ? DECOR.POPPY : r < 0.3 ? DECOR.DANDELION : 0;
     else if (b === BIOME.FOREST || b === BIOME.BIRCH) decor[i] = r < 0.25 ? DECOR.GRASS : r < 0.28 ? DECOR.POPPY : 0;
     else if (b === BIOME.TAIGA) decor[i] = r < 0.25 ? DECOR.FERN : 0;
+    else if (b === BIOME.SWAMP) decor[i] = r < 0.3 ? DECOR.GRASS : 0;
     else if (b === BIOME.DESERT || b === BIOME.BADLANDS) {
       if (r < 0.035) { decor[i] = DECOR.CACTUS; block[i] = 4; }
       else if (r < 0.09) decor[i] = DECOR.DEAD_BUSH;
@@ -484,7 +514,7 @@ export function generateMap(seed) {
     chunks, cn: CN, reach,
     starts: starts.map(s => ({ x: s.x, y: s.y })),
     features: {
-      island: feat.island, sheep: sheepStart, stronghold: sh, villages: feat.villages, lava: feat.lava,
+      island: feat.island, sheep: sheepStart, stronghold: sh, villages: feat.villages, lava: feat.lava, swamp: feat.swamp,
       fortress: nether.fortress, bastion: nether.bastion, warped: nether.warped,
       star: nether.star, disc: nether.disc,
       egg: end.egg, endExit: end.exit, endArrive: end.arrive, pillars: end.pillars,

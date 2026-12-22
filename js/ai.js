@@ -229,6 +229,39 @@ export class AI {
       }
     }
 
+    // ---- villages: kill the Iron Golem once the army can take it (it guards the Iron Farm site and the cats),
+    // then tame the cats there (a String each every morning; creepers need Courage to go near one)
+    if (vill && (this.villT = (this.villT || 0) - 1) <= 0) {
+      this.villT = 20;   // (the AI thinks once a second: about every 20 s)
+      const army = units.filter(u => !this.econ.has(u.id) && !this.crew.has(u.id) && !UNITS[u.type].flying && (u.type !== 'creeper' || S.has(pid, 'courage')));
+      const golem = [...S.golems.values()].find(g => Math.hypot(g.hx - vill.x, g.hy - vill.y) < 12);
+      if (golem && army.length >= 8 && (P.faction !== 'creeper' || S.has(pid, 'courage'))) {
+        const ids = army.filter(u => u.order.k === 'idle' || u.order.k === 'move').sort((a, b) => Math.hypot(a.x - golem.x, a.y - golem.y) - Math.hypot(b.x - golem.x, b.y - golem.y)).slice(0, 8).map(u => u.id);
+        if (ids.length >= 6) this.cmd({ c: 'attack', ids, target: golem.id });
+      } else if (!golem) {
+        const mine = S.cats.filter(c => c.owner === pid).length;
+        const cat = S.cats.filter(c => c.owner !== pid && Math.hypot(c.hx - vill.x, c.hy - vill.y) < 12)[0];
+        const busy = units.some(u => u.order.k === 'tame');
+        if (cat && mine < 3 && !busy) {
+          const u = army.filter(u => u.order.k === 'idle' || u.order.k === 'move').sort((a, b) => Math.hypot(a.x - cat.x, a.y - cat.y) - Math.hypot(b.x - cat.x, b.y - cat.y))[0];
+          if (u) this.cmd({ c: 'tame', ids: [u.id], cat: cat.id });
+        }
+      }
+    }
+
+    // ---- the Void: a Super Smelter once it's researched (every ore it mines needs smelting)
+    if (P.faction === 'ender' && S.has(pid, 'supersmelters') && !blds.some(b => b.type === 'supersmelter') && afford(BUILDINGS.supersmelter.cost) && underConstruction.length < 2) this.build('supersmelter', home, workers);
+
+    // ---- the Void: a Redstone Farm in the swamp (the only place one can go)
+    const swamp = S.map.features.swamp;
+    if (P.faction === 'ender' && swamp && workers.length >= 5 && S.has(pid, 'witchFarm') && !blds.some(b => BUILDINGS[b.type].witchfarm) && afford(BUILDINGS.redstonefarm.cost) && underConstruction.length < 2 && blds.some(b => BUILDINGS[b.type].lab)) {
+      if (!this.build('redstonefarm', swamp, workers)) {
+        // (the Void builds only near its own endermen: send one over first)
+        const w = workers.find(x => x.order.k === 'gather' || x.order.k === 'idle');
+        if (w && Math.hypot(w.x - swamp.x, w.y - swamp.y) > 4) this.cmd({ c: 'move', ids: [w.id], x: swamp.x + 0.5, y: swamp.y + 0.5 });
+      }
+    }
+
     this.expeditions(P, units, blds, home, hq, workers, afford);
     this.military(units, army, blds, home, hq);
   }

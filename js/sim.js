@@ -81,11 +81,26 @@ export class Sim {
     this.growing = new Map();    // tile -> time it's grown (saplings, crops)
     this.piles = new Map();      // items a creeper blast left on the ground: id -> { x, y, items, n }
     this.shells = [];            // TNT in flight
-    // village cats (creepers run from them)
-    // (cats are no longer real mobs: every village is assumed to be full of them, so creepers without
-    // Courage can't set foot in one; villageAt marks village ground, which is also where Iron Farms go)
-    this.cats = [];
+    // villageAt marks village ground: creepers without Courage won't set foot on it, and Iron Farms go there
     this.villageAt = villageMask(this.map.features, this.N);
+    // village cats: real mobs again. Creepers without Courage run from them (a wide berth), and any mob
+    // can tame one (creepers only with Courage): a tamed cat stays in its village and brings its owner
+    // one String every morning. Each village also has one Iron Golem that attacks any mob in it.
+    this.cats = [];
+    this.golems = new Map();
+    this.day = 0;
+    for (const v of this.map.features.villages || []) {
+      for (let k = 0; k < D.CATS_PER_VILLAGE; k++) {
+        const w = this.nearestWalkable(v.x + (Math.random() - 0.5) * 8, v.y + (Math.random() - 0.5) * 8, 4);
+        if (w) this.cats.push({ id: this.nextId++, x: w.x + 0.5, y: w.y + 0.5, hx: v.x + 0.5, hy: v.y + 0.5, tx: w.x + 0.5, ty: w.y + 0.5, face: 0, wait: Math.random() * 4, owner: -1 });
+      }
+      const w = this.nearestWalkable(v.x, v.y, 5);
+      if (w) {
+        const g = { kind: 'g', id: this.nextId++, type: 'iron_golem', owner: -1, x: w.x + 0.5, y: w.y + 0.5, hx: w.x + 0.5, hy: w.y + 0.5,
+          tx: w.x + 0.5, ty: w.y + 0.5, hp: D.GOLEM.hp, maxHp: D.GOLEM.hp, face: 0, cd: 0, wait: 0, target: 0, attacking: 0, path: [] };
+        this.golems.set(g.id, g);
+      }
+    }
 
     this.players = opts.players.map((p, i) => ({
       id: i, name: p.name, faction: p.faction, isAI: !!p.isAI,
@@ -156,7 +171,7 @@ export class Sim {
   }
   dimOf(x, y) { return D.dimAt(Math.floor(x), Math.floor(y)); }
   event(text, pid = -1, priv = false) { this.events.push({ t: text, p: pid, v: priv ? 1 : 0 }); }
-  entity(id) { return this.units.get(id) || this.buildings.get(id); }
+  entity(id) { return this.units.get(id) || this.buildings.get(id) || this.golems.get(id); }
   nearestWalkableRaw(x, y, r) { return this.nearestWalkable(x, y, r); }
   isNight() { return (this.time % D.DAY_LENGTH) >= D.NIGHT_START; }
   has(pid, research) { return this.players[pid].research.has(research); }
@@ -552,6 +567,7 @@ export class Sim {
     const dim = D.dimAt(tx, ty);
     if (def.over && dim !== 'over') return false;
     if (def.warped && !this.onWarped(tx, ty, def.size)) return false;
+    if (def.swamp && !this.onGround(tx, ty, def.size, G.SWAMP)) return false;
     if (def.village && !this.inVillage(tx, ty, def.size)) return false;
     if (def.portal && dim === 'end') return false;
     if (def.needsStar && this.objectives.star.stored !== pid) return false;
@@ -654,7 +670,7 @@ export class Sim {
     if (target.kind === 'u') {
       // a Shield Zombie takes nothing from the front (the half it faces)
       if (attacker && UNITS[target.type].shield) {
-        const ax = attacker.kind === 'u' ? attacker.x : this.bcenter(attacker).x, ay = attacker.kind === 'u' ? attacker.y : this.bcenter(attacker).y;
+        const ax = attacker.kind !== 'b' ? attacker.x : this.bcenter(attacker).x, ay = attacker.kind !== 'b' ? attacker.y : this.bcenter(attacker).y;
         const a = Math.atan2(ay - target.y, ax - target.x);
         let d = Math.abs(a - target.face) % (Math.PI * 2); if (d > Math.PI) d = Math.PI * 2 - d;
         if (d < Math.PI / 2) { this.fx.push(['block', +target.x.toFixed(2), +target.y.toFixed(2)]); return; }
@@ -662,6 +678,7 @@ export class Sim {
       if (this.has(target.owner, 'protection')) amount *= 0.8;
       if (attacker && attacker.kind === 'u' && this.isHusk(attacker)) target.slowT = Math.max(target.slowT, 3);   // Hunger
     }
+    if (target.kind === 'g') { this.hurtGolem(target, amount, attacker); return; }
     target.hp -= amount;
     if (target.kind === 'u') {
       target.stealT = 0;
@@ -669,7 +686,7 @@ export class Sim {
       if (target.hp <= 0) this.killUnit(target, attacker);
       else {
         if (UNITS[target.type].leader && attacker && attacker.owner !== target.owner && Math.random() < D.LEADER_SUMMON) this.summonZombie(target, attacker);   // (only enemies: not the sun or fire)
-        if (target.order.k === 'idle' && attacker && attacker.kind === 'u') target.order = { k: 'attack', target: attacker.id, auto: true, hx: target.x, hy: target.y };
+        if (target.order.k === 'idle' && attacker && (attacker.kind === 'u' || attacker.kind === 'g')) target.order = { k: 'attack', target: attacker.id, auto: true, hx: target.x, hy: target.y };
       }
     } else {
       if (target.hp <= 0) {
@@ -693,6 +710,12 @@ export class Sim {
 
   inVillage(tx, ty, s) { for (let y = ty; y < ty + s; y++) for (let x = tx; x < tx + s; x++) if (!this.inb(x, y) || !this.villageAt[this.idx(x, y)]) return false; return true; }
   // a Warped Enderman Farm needs most of its footprint on warped nylium
+  // most of a footprint on one kind of ground (the swamp, for a Redstone Farm)
+  onGround(tx, ty, s, g) {
+    let k = 0;
+    for (let y = ty; y < ty + s; y++) for (let x = tx; x < tx + s; x++) if (this.inb(x, y) && this.map.ground[this.idx(x, y)] === g) k++;
+    return k * 2 > s * s;
+  }
   onWarped(tx, ty, s) {
     let k = 0;
     for (let y = ty; y < ty + s; y++) for (let x = tx; x < tx + s; x++) if (this.inb(x, y) && this.map.ground[this.idx(x, y)] === G.WARPED_NYLIUM) k++;
@@ -797,6 +820,18 @@ export class Sim {
           u.fuse = u.fuse > 0 ? u.fuse : -1;
           this.setDest(u, fx, fy);
         });
+        break;
+      }
+      case 'tame': {
+        const c = this.cats.find(c => c.id === cmd.cat);
+        if (!c) break;
+        if (c.owner === pid) { this.event('That cat is already yours.', pid, true); break; }
+        let n = 0;
+        for (const u of myUnits) {
+          if (u.type === 'creeper' && !this.has(pid, 'courage')) continue;
+          u.order = { k: 'tame', cat: c.id }; u.path = []; u.repath = 0; u.stuck = 0; n++;
+        }
+        if (!n) this.event('Creepers won\'t go near a cat without Courage.', pid, true);
         break;
       }
       case 'attack': {
@@ -1174,6 +1209,18 @@ export class Sim {
 
     for (const b of [...this.buildings.values()]) if (this.buildings.has(b.id)) this.updateBuilding(b, dt);
     this.updateCats(dt);
+    for (const g of [...this.golems.values()]) this.updateGolem(g, dt);
+    // every morning each tamed cat brings its owner a String
+    const day = Math.floor(this.time / D.DAY_LENGTH);
+    if (day !== this.day) {
+      this.day = day;
+      const gifts = new Map();
+      for (const c of this.cats) if (c.owner >= 0 && this.players[c.owner]) gifts.set(c.owner, (gifts.get(c.owner) || 0) + 1);
+      for (const [pid, n] of gifts) {
+        this.players[pid].res.string = (this.players[pid].res.string || 0) + n;
+        this.event(`Morning: your cat${n > 1 ? 's' : ''} brought you ${n} String.`, pid);
+      }
+    }
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const sh = this.shells[i];
       sh.t -= dt;
@@ -1185,14 +1232,6 @@ export class Sim {
     this.updateObjectives(dt);
     if (this.tick % 10 === 0) this.recalcSupply();
     if (this.tick % 20 === 0) this.checkElimination();
-  }
-
-  shelteredByOwn(u) {
-    for (const b of this.buildings.values()) {
-      if (b.owner !== u.owner) continue;
-      if (this.distToRect(u.x, u.y, b) <= D.SHELTER_RANGE) return true;
-    }
-    return false;
   }
 
   speedOf(u) {
@@ -1231,7 +1270,7 @@ export class Sim {
     // Minecraft they stay on fire a few seconds after reaching shade. Endermen: rain.
     if (burn && !this.underRoof(u.x, u.y)) u.fireT = D.AFTERBURN;
     if (this.rain && outside && !this.underRoof(u.x, u.y)) u.fireT = 0;   // rain puts the fire out
-    if (soak && !this.underRoof(u.x, u.y) && !this.shelteredByOwn(u)) u.wetT = 0.6; else if (!soak) u.wetT = 0;
+    if (soak && !this.underRoof(u.x, u.y)) u.wetT = 0.6; else u.wetT = 0;   // (only a Roof keeps the rain off, as only a Roof shades from the sun)
     u.fireT = Math.max(0, (u.fireT || 0) - dt);
     u.wetT = Math.max(0, (u.wetT || 0) - dt);
     u.burning = u.fireT > 0 ? 1 : 0;
@@ -1248,8 +1287,8 @@ export class Sim {
     if (P.faction === 'creeper' && this.cats.length && u.order.k !== 'flee' && u.fuse < 0 && (this.tick + u.id) % 10 === 0 && !this.has(u.owner, 'courage')) {
       for (const c of this.cats) {
         const d = dist(u.x, u.y, c.x, c.y);
-        if (d < 6) {
-          const k = 9 / Math.max(0.5, d);
+        if (d < D.CAT_SCARE) {
+          const k = (D.CAT_SCARE + 3) / Math.max(0.5, d);
           const w = this.nearestWalkable(u.x + (u.x - c.x) * k, u.y + (u.y - c.y) * k, 4);
           const resume = u.order;
           u.order = { k: 'flee', t: 2.5, resume: resume.k === 'idle' ? null : resume };
@@ -1295,6 +1334,7 @@ export class Sim {
         break;
       }
       case 'attack': this.doAttack(u, def, dt); break;
+      case 'tame': this.doTame(u, dt); break;
       case 'gather': this.doGather(u, dt); break;
       case 'return': this.doReturn(u, dt); break;
       case 'build': this.doBuild(u, dt); break;
@@ -1716,6 +1756,10 @@ export class Sim {
       const dmg = hurt(dist(x, y, v.x, v.y));
       if (dmg > 0) this.damage(v, dmg, attacker);
     }
+    for (const g of [...this.golems.values()]) {
+      const dmg = hurt(dist(x, y, g.x, g.y));
+      if (dmg > 0) this.damage(g, dmg, attacker);
+    }
     for (const b of [...this.buildings.values()]) {
       if (b.owner === owner) continue;
       const dmg = hurt(this.distToRect(x, y, b)) * (b.mat ? D.MATERIALS[b.mat].blast : 1);   // stone and iron shrug off half a blast
@@ -1730,14 +1774,14 @@ export class Sim {
     if (def.blink && u.blinkCd <= 0 && u.dest) {
       const d = dist(u.x, u.y, u.dest.x, u.dest.y);
       if (d > 3.5) {
-        const range = this.has(u.owner, 'pearlMastery') ? 12 : 8;
+        const range = 8;
         const k = Math.min(range, d - 1) / d;
         const px = u.x + (u.dest.x - u.x) * k, py = u.y + (u.dest.y - u.y) * k;
         const w = this.nearestWalkable(px, py, 2);
         if (w) {
           this.fx.push(['blink', +u.x.toFixed(2), +u.y.toFixed(2), w.x + 0.5, w.y + 0.5]);
           u.x = w.x + 0.5; u.y = w.y + 0.5;
-          u.blinkCd = this.has(u.owner, 'pearlMastery') ? 4 : 8;
+          u.blinkCd = 8;
           const dd = u.dest;
           this.setDest(u, dd.x, dd.y);
         }
@@ -1933,7 +1977,8 @@ export class Sim {
     const o = u.order;
     if (this.blastsFor(u, o.rt)) { u.order = { k: 'haul', x: o.x, y: o.y, rt: o.rt }; return; }
     const node = D.NODES[o.rt];
-    const key = node.item;
+    // Endermen mine everything with Silk Touch: ore comes out as ore blocks that need smelting
+    const key = this.players[u.owner].faction === 'ender' && node.silk ? node.silk : node.item;
     // loot chests hand out mixed items; everything else is one item at a time
     if (u.carry.n >= node.cap || (!node.loot && u.carry.n > 0 && !u.carry.items[key])) {
       u.lastGather = { ...o }; u.order = { k: 'return' }; u.path = []; u.repath = 0; return;
@@ -2191,13 +2236,13 @@ export class Sim {
   }
 
   seekShelter(u) {
-    if (this.fac(u.owner) === 'zombie') {
-      // buildings don't shade you from the sun: head for a Roof or down a mine (if one is near)
+    {
+      // buildings don't keep off sun or rain: head for a Roof or down a mine (if one is near)
       if (u.order.k === 'gather' && u.hp > u.maxHp * 0.5) return;   // (AI) keep working until it hurts
       const P = this.players[u.owner];
       let roof = null, rd = 40;
       for (const b of this.buildings.values()) {
-        if (!b.done || !BUILDINGS[b.type].roof) continue;
+        if (!b.done || !BUILDINGS[b.type].roof || b.owner !== u.owner) continue;   // (your own roofs: not into the enemy's base)
         const d = this.distToRect(u.x, u.y, b);
         if (d < rd) { rd = d; roof = b; }
       }
@@ -2212,22 +2257,6 @@ export class Sim {
       if (roof) { const c = this.bcenter(roof); u.order = { k: 'move', x: c.x, y: c.y }; this.setDest(u, c.x, c.y); }
       return;
     }
-    let best = null, bd = Infinity;
-    for (const b of this.buildings.values()) {
-      if (b.owner !== u.owner) continue;
-      const def = BUILDINGS[b.type];
-      const d = this.distToRect(u.x, u.y, b) - (def.mine && b.done ? 6 : 0); // a mine is the best cover
-      if (d < bd) { bd = d; best = b; }
-    }
-    if (!best) return;
-    if (BUILDINGS[best.type].mine && best.done && UNITS[u.type].worker && this.players[u.owner].isAI && this.mineFace(best)) {
-      if (u.carry.n > 0) { u.order = { k: 'return' }; u.lastGather = { k: 'mine', bid: best.id }; }
-      else { u.order = { k: 'mine', bid: best.id }; u.lastGather = { k: 'mine', bid: best.id }; }
-      u.path = []; u.repath = 0;
-      return;
-    }
-    const a = this.approachRect(u, best.x, best.y, BUILDINGS[best.type].size) || this.bcenter(best);
-    u.order = { k: 'move', x: a.x, y: a.y }; this.setDest(u, a.x, a.y);
   }
 
   // Endermen mine cobblestone at a generator (2 at a time)
@@ -2265,7 +2294,7 @@ export class Sim {
     const id = o.target ?? o.plot ?? (o.k === 'mine' ? o.bid : undefined);
     if (id !== undefined) {
       const b = this.buildings.get(id); if (b) return this.bcenter(b);
-      const e = this.units.get(id); return e ? { x: e.x, y: e.y } : null;
+      const e = this.units.get(id) || this.golems.get(id); return e ? { x: e.x, y: e.y } : null;
     }
     if (o.obj) { const ob = this.objectives[o.obj], h = ob?.holder && this.units.get(ob.holder); return h ? { x: h.x, y: h.y } : ob ? { x: ob.x, y: ob.y } : null; }
     return null;
@@ -2660,8 +2689,125 @@ export class Sim {
   // -------------------------------------------------------------------------
   // Buildings
   // -------------------------------------------------------------------------
+  // walk to a cat and tame it: it becomes yours (stealing it if it was someone else's)
+  doTame(u, dt) {
+    const c = this.cats.find(c => c.id === u.order.cat);
+    if (!c || c.owner === u.owner) { u.order = { k: 'idle' }; u.path = []; return; }
+    if (dist(u.x, u.y, c.x, c.y) <= 1.3) {
+      const was = c.owner;
+      c.owner = u.owner; c.wait = 1; c.tx = c.x; c.ty = c.y; c.homeT = 0; c.path = null;   // (it heads off to its new owner's base)
+      this.event(was >= 0 ? `You took ${this.players[was].name}'s cat: it brings you a String every morning.` : 'You tamed a cat: it brings you a String every morning.', u.owner);
+      if (was >= 0) this.event('One of your cats was tamed away from you!', was, true);
+      u.order = { k: 'idle' }; u.path = [];
+      return;
+    }
+    u.repath -= dt;
+    if (!u.path.length || u.repath <= 0) {
+      const w = this.nearestWalkable(c.x, c.y, 2);
+      if (!w) { u.order = { k: 'idle' }; return; }
+      this.setDest(u, w.x + 0.5, w.y + 0.5); u.repath = 1;
+      if (++u.stuck > 30) { u.order = { k: 'idle' }; u.path = []; return; }
+    }
+    this.moveAlong(u, dt);
+  }
+
+  // the village's Iron Golem: wanders near the well, and attacks any mob that comes into its village
+  updateGolem(g, dt) {
+    const G0 = D.GOLEM;
+    g.cd = Math.max(0, g.cd - dt); g.attacking = Math.max(0, g.attacking - dt);
+    let t = g.target && this.units.get(g.target);
+    if (t && (t.hp <= 0 || dist(t.x, t.y, g.hx, g.hy) > G0.leash || UNITS[t.type].flying)) t = null;
+    if (!t && (this.tick + g.id) % 5 === 0) {
+      let bd = G0.sight;
+      for (const u of this.units.values()) {
+        if (UNITS[u.type].flying || u.boat) continue;
+        const d = dist(u.x, u.y, g.x, g.y);
+        if (d < bd && (this.villageAt[this.idx(Math.floor(u.x), Math.floor(u.y))] || dist(u.x, u.y, g.hx, g.hy) < 8)) { bd = d; t = u; }
+      }
+    }
+    g.target = t ? t.id : 0;
+    const step = (tx, ty, sp) => {
+      const d = dist(g.x, g.y, tx, ty);
+      if (d < 0.05) return true;
+      const st = Math.min(d, sp * dt);
+      const nx = g.x + (tx - g.x) / d * st, ny = g.y + (ty - g.y) / d * st;
+      g.face = Math.atan2(ty - g.y, tx - g.x);
+      if (this.walkable(Math.floor(nx), Math.floor(ny))) { g.x = nx; g.y = ny; return false; }
+      // blocked: slide along one axis
+      if (this.walkable(Math.floor(nx), Math.floor(g.y))) g.x = nx; else if (this.walkable(Math.floor(g.x), Math.floor(ny))) g.y = ny; else return true;
+      return false;
+    };
+    if (t) {
+      const d = dist(g.x, g.y, t.x, t.y);
+      if (d <= G0.range + (UNITS[t.type].big ? 0.5 : 0)) {
+        g.face = Math.atan2(t.y - g.y, t.x - g.x);
+        if (g.cd <= 0) {
+          g.cd = G0.cd; g.attacking = 0.4;
+          this.damage(t, G0.dmg[0] + Math.random() * (G0.dmg[1] - G0.dmg[0]), g);
+        }
+      } else step(t.x, t.y, G0.speed);
+      g.moving = 1;
+      return;
+    }
+    // stroll around the village
+    if (g.wait > 0) { g.wait -= dt; g.moving = 0; return; }
+    g.moving = 1;
+    if (step(g.tx, g.ty, G0.speed * 0.5)) {
+      g.wait = 3 + Math.random() * 6;
+      const a = Math.random() * Math.PI * 2, rr = Math.random() * 6;
+      const w = this.nearestWalkable(g.hx + Math.cos(a) * rr, g.hy + Math.sin(a) * rr, 2);
+      if (w) { g.tx = w.x + 0.5; g.ty = w.y + 0.5; }
+    }
+  }
+  hurtGolem(g, amount, attacker) {
+    if (!this.golems.has(g.id)) return;
+    g.hp -= amount;
+    if (attacker && attacker.kind === 'u') g.target = attacker.id;
+    if (g.hp > 0) return;
+    this.golems.delete(g.id);
+    this.fx.push(['death', +g.x.toFixed(2), +g.y.toFixed(2), 'iron_golem']);
+    const pid = attacker && attacker.owner >= 0 && this.players[attacker.owner] ? attacker.owner : -1;
+    if (pid >= 0) {
+      const n = 3 + Math.floor(Math.random() * 3);
+      this.players[pid].res.iron_ingot = (this.players[pid].res.iron_ingot || 0) + n;
+      this.event(`You killed a village's Iron Golem: +${n} Iron Ingots.`, pid);
+    }
+  }
+
+  // where a tamed cat lives: its owner's Overworld building nearest the middle of their base
+  // (or their starting spot, before they have any buildings)
+  catHome(pid) {
+    const bs = [...this.buildings.values()].filter(b => b.owner === pid && D.dimAt(b.x, b.y) === 'over' && !BUILDINGS[b.type].roof && !BUILDINGS[b.type].wall);
+    if (!bs.length) { const st = this.map.starts[this.players[pid].slot]; return { x: st.x + 0.5, y: st.y + 0.5 }; }
+    let mx = 0, my = 0; for (const b of bs) { const c = this.bcenter(b); mx += c.x; my += c.y; }
+    mx /= bs.length; my /= bs.length;
+    let best = null, bd = Infinity;
+    for (const b of bs) { const c = this.bcenter(b), d = Math.hypot(c.x - mx, c.y - my); if (d < bd) { bd = d; best = c; } }
+    return best;
+  }
   updateCats(dt) {
     for (const c of this.cats) {
+      // a tamed cat lives at its owner's base: walk there along a path, then wander about it
+      if (c.owner >= 0) {
+        if ((c.homeT = (c.homeT || 0) - dt) <= 0) {
+          c.homeT = 10;
+          if (this.players[c.owner].alive === false) { c.owner = -1; c.hx = c.x; c.hy = c.y; c.path = null; }
+          else { const h = this.catHome(c.owner); if (Math.hypot(h.x - c.hx, h.y - c.hy) > 2) { c.hx = h.x; c.hy = h.y; c.path = null; } }
+        }
+        if (c.owner >= 0 && (c.path || Math.hypot(c.x - c.hx, c.y - c.hy) > 9)) {
+          if (!c.path) {
+            const w = this.nearestWalkable(c.hx, c.hy, 4);
+            c.path = w ? this.findPath(Math.floor(c.x), Math.floor(c.y), w.x, w.y, 12000) : [];
+            if (!c.path.length) { c.path = null; c.hx = c.x; c.hy = c.y; continue; }   // no way there: settle where it is
+          }
+          const [px, py] = c.path[0];
+          const d = dist(c.x, c.y, px, py), st = Math.min(d, 2.2 * dt);
+          if (d > 0.01) { c.x += (px - c.x) / d * st; c.y += (py - c.y) / d * st; c.face = Math.atan2(py - c.y, px - c.x); }
+          if (d - st < 0.1) { c.path.shift(); if (!c.path.length) { c.path = null; c.tx = c.x; c.ty = c.y; c.wait = 1; } }
+          c.wait = c.path ? 0 : c.wait;
+          continue;
+        }
+      }
       if (c.wait > 0) { c.wait -= dt; continue; }
       const d = dist(c.x, c.y, c.tx, c.ty);
       if (d < 0.2) {
@@ -2759,6 +2905,11 @@ export class Sim {
       // an iron golem about every 45 s; it drops 3-5 iron ingots (Java golem drops) into the chests
       b.golemT = (b.golemT || 0) + dt;
       if (b.golemT >= 45) { b.golemT -= 45; P.res.iron_ingot = (P.res.iron_ingot || 0) + 3 + Math.floor(Math.random() * 3); }
+    }
+    if (def.witchfarm) {
+      // a witch about every 45 s drops 4-6 redstone dust into the hopper
+      b.witchT = (b.witchT || 0) + dt;
+      if (b.witchT >= 45) { b.witchT -= 45; P.res.redstone = (P.res.redstone || 0) + 4 + Math.floor(Math.random() * 3); }
     }
     if (def.heal && this.tick % 10 === 0) {
       const c = this.bcenter(b);
@@ -2894,7 +3045,7 @@ export class Sim {
       }
     }
     if (def.smelts) {
-      const st = def.smelts / (this.has(b.owner, 'supersmelters') ? 4 : 1);
+      const st = def.smelts;
       b.smeltT += dt;
       if (b.smeltT < st) return;
       b.smeltT = st;
@@ -3022,7 +3173,8 @@ export class Sim {
       fx: this.fx, ev: this.events,
       mc: this.mapChanges.map(i => [i, this.map.res[i], this.map.ground[i]]),
       piles: [...this.piles.values()].map(p => [p.id, r2(p.x), r2(p.y), this.topItem(p.items), p.n]),
-      cats: this.cats.map(c => [r2(c.x), r2(c.y), r2(c.face), c.wait > 0 ? 0 : 1]),
+      cats: this.cats.map(c => [r2(c.x), r2(c.y), r2(c.face), c.wait > 0 ? 0 : 1, c.owner, c.id]),
+      golems: [...this.golems.values()].map(g => [g.id, r2(g.x), r2(g.y), r2(g.face), Math.ceil(g.hp), g.maxHp, g.attacking > 0 ? 1 : 0, g.moving ? 1 : 0]),
       // mined % per chunk: only the chunks that changed, plus the full list every 10 s for anyone joining late
       chd: [...this.chunkChanges].map(ci => { const c = this.map.chunks[ci]; return [ci, Math.floor(c.mined / c.total * 100)]; }),
       ch: this.tick % 200 === 1 ? this.map.chunks.map(c => c.total ? Math.floor(c.mined / c.total * 100) : 0) : undefined,

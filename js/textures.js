@@ -82,6 +82,8 @@ const T = {
   crying: g => { T.obsidian(g); speckle(g, '#8b2be2', 14); speckle(g, '#c070ff', 6); },
   netherrack: g => { noise(g, '#6e2727', 20); speckle(g, '#8a3232', 25); speckle(g, '#4a1818', 20); },
   // warped forest (drawn from scratch: teal nylium, stems and wart)
+  swamp_top: g => { noise(g, '#4a5e2a', 20); speckle(g, '#3b4d22', 30); speckle(g, '#5c7334', 16); speckle(g, '#2f3a1c', 8); },
+  swamp_side: g => { noise(g, '#5e4632', 16); speckle(g, '#4a3626', 22); g.fillStyle = '#4a5e2a'; g.fillRect(0, 0, 16, 3); for (let x = 0; x < 16; x++) if (rng() < 0.5) g.fillRect(x, 3, 1, 1 + (rng() * 2 | 0)); },
   warped_nylium_top: g => { noise(g, '#1f6e66', 18); speckle(g, '#2fa394', 26); speckle(g, '#14524c', 18); },
   warped_nylium_side: g => { T.netherrack(g); g.fillStyle = '#1f6e66'; g.fillRect(0, 0, 16, 3); for (let x = 0; x < 16; x++) if (rng() < 0.55) g.fillRect(x, 3, 1, 1 + (rng() < 0.3 ? 1 : 0)); },
   warped_stem: g => { noise(g, '#3a2f4a', 12); g.fillStyle = '#1f8f84'; for (let x = 1; x < 16; x += 4) g.fillRect(x, 0, 1, 16); speckle(g, '#5ad1c1', 10, 16, 1, 2); },
@@ -233,6 +235,7 @@ const BLOCKS = {
   grass: ['grass_side', 'grass_side', 'grass_top', 'dirt', 'grass_side', 'grass_side'],
   snow: ['snow_side', 'snow_side', 'snow_top', 'dirt', 'snow_side', 'snow_side'],
   mycelium: ['mycelium_side', 'mycelium_side', 'mycelium_top', 'dirt', 'mycelium_side', 'mycelium_side'],
+  swamp: ['swamp_side', 'swamp_side', 'swamp_top', 'dirt', 'swamp_side', 'swamp_side'],
   warped_nylium: ['warped_nylium_side', 'warped_nylium_side', 'warped_nylium_top', 'netherrack', 'warped_nylium_side', 'warped_nylium_side'],
   warped_stem_b: ['warped_stem', 'warped_stem', 'warped_stem_top', 'warped_stem_top', 'warped_stem', 'warped_stem'],
   log: ['log_side', 'log_side', 'log_top', 'log_top', 'log_side', 'log_side'],

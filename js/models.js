@@ -247,7 +247,30 @@ export function catModel() {
   const legs = [];
   for (const [x, z] of [[6, 1.2], [6, -1.2], [-6, 1.2], [-6, -1.2]]) legs.push(box(fur, P(2), P(4), P(2), P(x), P(2), P(z)));
   const tail = box(fur, P(8), P(1), P(1), P(-11), P(9), 0); tail.rotation.z = 0.5;
-  return { root, legs };
+  // a collar in its owner's colour (hidden while it's a stray)
+  const collar = box(cmat('#ffffff'), P(1.6), P(6.8), P(4.8), P(7.2), P(7.6), 0);
+  collar.material = new THREE.MeshLambertMaterial({ color: '#ffffff' }); collar.visible = false;
+  return { root, legs, collar };
+}
+// A village Iron Golem: tall, broad-shouldered, long arms, vines growing on it
+export function golemModel() {
+  const root = new THREE.Group();
+  const iron = cmat('#d6d2c8'), shade = cmat('#b5b0a4'), vine = cmat('#4f7a2a'), eye = cmat('#a01818', { basic: true }), nose = cmat('#b39a86');
+  const P = v => v / 16;
+  const box = (m, sx, sy, sz, x, y, z, parent = root) => { const o = new THREE.Mesh(BOX, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+  const legs = [new THREE.Group(), new THREE.Group()], arms = [new THREE.Group(), new THREE.Group()];
+  legs[0].position.set(0, P(11), P(2.5)); legs[1].position.set(0, P(11), P(-2.5)); root.add(legs[0], legs[1]);
+  for (const l of legs) box(shade, P(4), P(11), P(4), 0, P(-5.5), 0, l);
+  box(iron, P(5), P(6), P(9), 0, P(14), 0);                 // waist
+  box(iron, P(7), P(10), P(16), 0, P(22), 0);               // chest
+  box(vine, P(0.4), P(6), P(2), P(3.6), P(20), P(-3));       // vines
+  box(vine, P(0.4), P(3), P(2), P(3.6), P(24), P(4));
+  box(iron, P(7), P(8), P(7), P(1), P(30), 0);              // head
+  box(eye, P(0.4), P(1), P(1), P(4.6), P(31), P(1.6)); box(eye, P(0.4), P(1), P(1), P(4.6), P(31), P(-1.6));
+  box(nose, P(1.6), P(3), P(1.6), P(5.2), P(29), 0);
+  arms[0].position.set(0, P(26), P(9.5)); arms[1].position.set(0, P(26), P(-9.5)); root.add(arms[0], arms[1]);
+  for (const a of arms) box(iron, P(4), P(22), P(3), 0, P(-10), 0, a);
+  return { root, legs, arms };
 }
 // A chicken for a jockey to ride
 export function chickenModel() {
@@ -678,6 +701,42 @@ const BUILDERS = {
     b.p('hopper', 2, 0.5, 2, 2, 0.6, 1.4).p('chest', 2, 0, 5.2).p('chest', 3, 0, 5.2);
     b.p(cmat('#d8d8d0'), 2.4, 2.1, 2.2, 1.2, 1.6, 0.9);   // a golem on its way down
     b.banner(5.4, 0, 6, c);
+  },
+  redstonefarm: (b, c) => {
+    // Witch-hut redstone farm: a dark-plank swamp hut on log stilts, a witch by her cauldron, trapdoor
+    // floor over the drop, and a hopper into chests underneath glowing with redstone dust.
+    for (const [x, z] of [[0, 0], [5, 0], [0, 5], [5, 5]]) b.fill('log', x, 0, z, x, 2, z);
+    const dark = cmat('#4a3424'), darker = cmat('#33241a');
+    b.p(dark, 0, 2.5, 0, 6, 0.5, 6);                                         // floor
+    b.p(dark, 0, 3, 0, 6, 2.4, 0.4).p(dark, 0, 3, 5.6, 6, 2.4, 0.4).p(dark, 0, 3, 0, 0.4, 2.4, 6);   // walls (front open)
+    b.p(darker, -0.3, 5.4, -0.3, 6.6, 0.5, 6.6).p(darker, 0.6, 5.9, 0.6, 4.8, 0.5, 4.8);             // stepped roof
+    b.p('glass', 0.02, 3.8, 2.3, 0.1, 0.9, 1.4);                              // window
+    b.p('trapdoor', 1.5, 3.01, 1.5, 3, 0.19, 3);                              // the floor the witches fall through
+    // the witch: purple robe, face, big nose, pointed hat with a green buckle
+    b.p(cmat('#3b2a5a'), 3.6, 3, 3.8, 0.7, 1.4, 0.7).p(cmat('#b98d6c'), 3.65, 4.4, 3.85, 0.6, 0.6, 0.6).p(cmat('#a07858'), 4.2, 4.55, 4.05, 0.18, 0.3, 0.2);
+    b.p(cmat('#241632'), 3.5, 5, 3.7, 0.9, 0.15, 0.9).p(cmat('#241632'), 3.7, 5.15, 3.9, 0.5, 0.45, 0.5).p(cmat('#4caa3a'), 3.68, 5.15, 4.1, 0.54, 0.12, 0.1);
+    b.p(cmat('#3a3a3a'), 1, 3, 3.6, 1.1, 0.9, 1.1).p(glow('#3fd46a'), 1.12, 3.82, 3.72, 0.86, 0.1, 0.86);   // cauldron (a bubbling brew)
+    // kill chamber and collection under the hut
+    b.p('cobble', 1.5, 0, 1.5, 3, 1.6, 0.4).p('cobble', 1.5, 0, 4.1, 3, 1.6, 0.4);
+    b.p('hopper', 2, 0, 2.2, 2, 0.6, 1.6).p(glow('#ff2a1a'), 2.3, 0.62, 2.5, 1.4, 0.06, 1);           // redstone dust in the hopper
+    b.p('chest', 2, 0, 6).p('chest', 3, 0, 6);
+    // the redstone: spawning platforms on the roof, a tripwire (hooks + string) across the drop that
+    // fires two dispensers (water to wash witches off the platforms) and four pistons that sweep them in
+    b.p(dark, -0.5, 6.4, -0.5, 7, 0.25, 1.2).p(dark, -0.5, 6.4, 4.3, 7, 0.25, 1.2);           // spawning platforms
+    b.p('dispenser', 0.4, 3, 0.4).p('dispenser', 4.6, 3, 0.4);
+    b.p('piston', 0.4, 0, 0.6).p('piston', 4.6, 0, 0.6).p('piston', 0.4, 0, 4.4).p('piston', 4.6, 0, 4.4);
+    b.p(cmat('#8a6230'), 1.3, 2.6, 0.2, 0.2, 0.4, 0.2).p(cmat('#8a6230'), 4.5, 2.6, 0.2, 0.2, 0.4, 0.2);   // tripwire hooks
+    b.p(cmat('#f0f0f0', { basic: true }), 1.5, 2.75, 0.27, 3, 0.04, 0.05);                         // the string
+    b.p(glow('#ff2a1a'), 1, 1.62, 0.6, 4, 0.05, 0.12);                                             // redstone wire
+    b.banner(5.4, 0, 6, c);
+  },
+  supersmelter: (b, c) => {
+    // A hopper-fed furnace bank: a chest of ore on top, hoppers into a row of lit furnaces,
+    // hoppers underneath draining into the output chest.
+    b.fill('stonebrick', 0, 0, 0, 3, 2, 1);
+    for (let x = 0; x < 4; x++) b.p('hopper', x, 0, 2).p('furnace_on', x, 1, 2).p('hopper', x, 2, 2);
+    b.p('chest', 1, 3, 2).p('chest', 2, 3, 2).p('chest', 1, 3, 1).p('chest', 2, 3, 1).p('chest', 1, 0, 3).p('chest', 2, 0, 3);
+    b.banner(3.4, 0, 3.4, c);
   },
   warpedfarm: (b, c) => {
     // Warped-forest enderman farm: an open spawning platform on stems over a 1-block gap

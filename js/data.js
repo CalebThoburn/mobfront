@@ -25,20 +25,23 @@ export const OVER_C = { x: 44, y: 44 };   // overworld centre
 export const VP_TO_WIN = 1;
 export const VICTORY_HOLD_SECONDS = 30;
 export const DAY_LENGTH = 240;            // full day/night cycle (seconds)
-export const NIGHT_START = 150;           // seconds into the cycle when night begins
+export const NIGHT_START = 150;
+// village cats (creepers without Courage run from them) and the one iron golem guarding each village
+export const CATS_PER_VILLAGE = 3;
+export const CAT_SCARE = 9;               // tiles (it used to be 6)
+export const GOLEM = { hp: 100, dmg: [7, 21], cd: 1.25, range: 1.5, speed: 1.3, sight: 7, leash: 14 };           // seconds into the cycle when night begins
 export const AGGRO_RANGE = 6;
 export const BUCKET_CARRY = 4;            // buckets a worker carries per trip
 export const AFTERBURN = 3;               // seconds a zombie keeps burning after reaching shade
 export const BURN_DPS = 1;                // Minecraft fire: 1 HP per second
-export const SHELTER_RANGE = 4;           // tiles from own building that count as shelter
 export const BASE_STEAL_TIME = 6;         // seconds to steal an objective stored at an HQ
 export const CARRIER_SPEED_MULT = 0.75;
 export const BLOCK = 0.5;                 // one Minecraft block = half a map tile (mobs are 2 blocks tall)
 
 // Ground types
-export const G = { GRASS: 0, SAND: 1, WATER: 2, DIRT: 3, MYCELIUM: 4, OBSIDIAN: 5, NETHERRACK: 6, GRAVEL: 7, SNOW: 8, STONE: 9, PODZOL: 10, RED_SAND: 11, VOID: 12, LAVA: 13, SOUL_SAND: 14, END_STONE: 15, BLACKSTONE: 16, NETHER_BRICK: 17, STONE_BRICK: 18, PATH: 19, FARMLAND: 20, WARPED_NYLIUM: 21 };
+export const G = { GRASS: 0, SAND: 1, WATER: 2, DIRT: 3, MYCELIUM: 4, OBSIDIAN: 5, NETHERRACK: 6, GRAVEL: 7, SNOW: 8, STONE: 9, PODZOL: 10, RED_SAND: 11, VOID: 12, LAVA: 13, SOUL_SAND: 14, END_STONE: 15, BLACKSTONE: 16, NETHER_BRICK: 17, STONE_BRICK: 18, PATH: 19, FARMLAND: 20, WARPED_NYLIUM: 21, SWAMP: 22 };
 // Biomes (Minecraft-style, picked from temperature / humidity / continentalness noise)
-export const BIOME = { OCEAN: 0, BEACH: 1, PLAINS: 2, FOREST: 3, BIRCH: 4, TAIGA: 5, SNOWY: 6, DESERT: 7, BADLANDS: 8, MOUNTAINS: 9, RIVER: 10, MUSHROOM: 11 };
+export const BIOME = { OCEAN: 0, BEACH: 1, PLAINS: 2, FOREST: 3, BIRCH: 4, TAIGA: 5, SNOWY: 6, DESERT: 7, BADLANDS: 8, MOUNTAINS: 9, RIVER: 10, MUSHROOM: 11, SWAMP: 12 };
 export const BIOME_NAMES = ['Ocean', 'Beach', 'Plains', 'Forest', 'Birch Forest', 'Taiga', 'Snowy Plains', 'Desert', 'Badlands', 'Stony Peaks', 'River', 'Mushroom Fields'];
 
 // ----------------------------------------------------------------------------
@@ -68,7 +71,7 @@ export const ITEMS = {
   // mob-farm drops
   bone: { name: 'Bone', cat: 'res', desc: 'Skeleton drop. Fossil Pits are built from bone blocks.' },
   arrow: { name: 'Arrow', cat: 'res', desc: 'Skeleton drop. Your HQ and Dispenser Towers shoot them.' },
-  string: { name: 'String', cat: 'res', desc: 'Spider drop. Dispenser Towers need a bow (3 string).' },
+  string: { name: 'String', cat: 'res', desc: 'A tamed cat brings its owner one every morning; spiders drop it too. Tripwires and the bows in Dispensers need it.' },
   spider_eye: { name: 'Spider Eye', cat: 'res', desc: 'Witch drop (spiders drop it only with Looting).' },
   glowstone_dust: { name: 'Glowstone Dust', cat: 'res', desc: 'Witch drop.' },
   sugar: { name: 'Sugar', cat: 'res', desc: 'Witch drop.' },
@@ -98,12 +101,12 @@ export function treeLogs(x, y, kind) {
 }
 export const NODES = {
   1: { item: 'oak_log', amount: 4, time: 1.0, cap: 8, name: 'Oak Tree' },   // amount per tree: treeLogs()
-  2: { item: 'cobblestone', amount: 150, time: 0.5, cap: 10, name: 'Stone' },
-  3: { item: 'raw_iron', amount: 100, time: 0.9, cap: 8, name: 'Iron Ore' },
-  4: { item: 'coal', amount: 80, time: 0.7, cap: 10, name: 'Coal Ore' },
-  5: { item: 'raw_gold', amount: 60, time: 1.1, cap: 6, name: 'Gold Ore' },
-  6: { item: 'redstone', amount: 80, time: 0.8, cap: 10, name: 'Redstone Ore' },
-  7: { item: 'diamond', amount: 12, time: 2.0, cap: 3, name: 'Diamond Ore' },
+  2: { item: 'cobblestone', silk: 'stone', amount: 150, time: 0.5, cap: 10, name: 'Stone' },
+  3: { item: 'raw_iron', silk: 'iron_ore', amount: 100, time: 0.9, cap: 8, name: 'Iron Ore' },
+  4: { item: 'coal', silk: 'coal_ore', amount: 80, time: 0.7, cap: 10, name: 'Coal Ore' },
+  5: { item: 'raw_gold', silk: 'gold_ore', amount: 60, time: 1.1, cap: 6, name: 'Gold Ore' },
+  6: { item: 'redstone', silk: 'redstone_ore', amount: 80, time: 0.8, cap: 10, name: 'Redstone Ore' },
+  7: { item: 'diamond', silk: 'diamond_ore', amount: 12, time: 2.0, cap: 3, name: 'Diamond Ore' },
   8: { item: 'sand', amount: 24, time: 0.5, cap: 8, name: 'Sand' },
   9: { item: 'blaze_rod', amount: 40, time: 4.0, cap: 2, name: 'Blaze Spawner' },
   // village chests: each take is one random item from a village loot table
@@ -198,6 +201,7 @@ export const MOB_NAMES = { zombie: 'Zombie', zombie_villager: 'Zombie Villager',
 // Java drop tables. [item, min, max]; 'player' entries only drop when a player
 // (here: the Looting research) lands the killing blow.
 export const MOB_DROPS = {
+  iron_golem: { drops: [['iron_ingot', 3, 5]], player: [] },
   zombie: { drops: [['rotten_flesh', 0, 2]], rare: [['iron_ingot', 0.025]] },
   zombie_villager: { drops: [['rotten_flesh', 0, 2]], rare: [['iron_ingot', 0.025]] },
   skeleton: { drops: [['bone', 0, 2], ['arrow', 0, 2]] },
@@ -250,8 +254,8 @@ export const FACTIONS = {
     startUnits: Array(5).fill('enderman'),
     blurb: 'Elite and elusive. Endermen blink across the battlefield, steal objectives twice as fast and move blocks twice as fast, ' +
       'but they mine with silk touch, are hurt by rain, and only the Mob Farm makes more of them (~6 an hour).',
-    traits: ['Starts with a Mob Farm (~6 endermen/hour)', 'Blink: teleport toward their destination', 'Handle blocks 2x faster, but with silk touch', 'Cobblestone Generator for cobblestone', 'Hurt by rain away from buildings', 'Enderman: 40 HP, 7 damage'],
-    ai: { build: ['storage', 'craftstation', 'mine', 'cobblegen', 'craftstation', 'redstonelab', 'mobfarm', 'mine', 'mobfarm'], research: ['buckets', 'hoods', 'ironArmor', 'efficiency', 'diamondPick', 'pearlMastery', 'tntCannon', 'supersmelters', 'looting', 'diamondArmor', 'thieves'] },
+    traits: ['Starts with a Mob Farm (~6 endermen/hour)', 'Blink: teleport toward their destination', 'Handle blocks 2x faster, but with silk touch', 'Cobblestone Generator for cobblestone', 'Hurt by rain unless under a Roof or down a mine', 'Enderman: 40 HP, 7 damage'],
+    ai: { build: ['storage', 'craftstation', 'roof', 'mine', 'cobblegen', 'craftstation', 'redstonelab', 'roof', 'mobfarm', 'mine', 'mobfarm'], research: ['buckets', 'hoods', 'ironArmor', 'efficiency', 'diamondPick', 'witchFarm', 'tntCannon', 'supersmelters', 'looting', 'diamondArmor', 'thieves'] },
   },
 };
 
@@ -298,6 +302,11 @@ export const BUILDINGS = {
     desc: 'A dark-room spawner: ~300 mobs/hour at real plains weights: about 58 each of zombies, skeletons, spiders and creepers, ~6 endermen and ~3 witches. Mobs of your kind join you; the rest are killed for drops.' },
   ironfarm: { faction: 'all', name: 'Iron Farm', hp: 120, size: 3, cost: { oak_planks: 64, cobblestone: 32 }, time: 40, ironfarm: true, village: true, hotkey: 'I',
     desc: 'Only inside a village. Three villagers in pods scared by a caged zombie: an iron golem spawns about every 45 s, falls on a lava blade, and its 3-5 Iron Ingots go down a hopper into your chests (~320/hour).' },
+  redstonefarm: { faction: 'ender', name: 'Redstone Farm', hp: 120, size: 3, cost: { oak_planks: 80, cobblestone: 78, iron_ingot: 6, redstone: 6, string: 10 }, time: 40, req: 'witchFarm', witchfarm: true, swamp: true, hotkey: 'X',
+    parts: '4 Pistons, 2 Dispensers (each needs a bow: 3 String), 2 Tripwire Hooks and a 4-String tripwire',
+    desc: 'Only in the swamp. A witch hut on stilts ringed with spawning platforms. A tripwire across the drop trips 2 Dispensers that wash witches off the platforms, 4 Pistons sweep them into the chute and they fall to a kill chamber; the redstone goes down a hopper: 4-6 Redstone about every 45 s (~400/hour). The cost includes 4 Pistons, 2 Dispensers (each needs a bow: 3 String), 2 Tripwire Hooks and a 4-String tripwire.' },
+  supersmelter: { faction: 'ender', name: 'Super Smelter', hp: 140, size: 2, cost: { cobblestone: 64, iron_ingot: 5, oak_planks: 16 }, time: 25, req: 'supersmelters', smelts: 0.375, hotkey: 'Y',
+    desc: 'A bank of hopper-fed furnaces: a chest of ore on top feeds them and the output drains into a chest below. Smelts 4x as fast as a Crafting Station\'s furnace (same fuel per item).' },
   warpedfarm: { faction: 'all', name: 'Warped Enderman Farm', short: 'Enderman Farm', hp: 150, size: 3, cost: { cobblestone: 96, oak_planks: 48 }, time: 35, farm: 'warped', warped: true, hotkey: 'K',
     desc: 'Only in the warped forest in the Nether. A spawning platform where only endermen spawn: ~300/hour. Endermen join the Void; for everyone else they are killed for Ender Pearls (~150/hour), and 12 pearls light the End portal.' },
   hourglass: { faction: 'creeper', name: 'Hourglass Creeper Farm', short: 'Hourglass Farm', hp: 120, size: 3, cost: { oak_planks: 300 }, generic: 120, base: 'planks', modelBlock: 'cobble', time: 35, farm: 'hourglass', over: true, hotkey: 'H',
@@ -360,9 +369,9 @@ export const RESEARCH = {
   obsidian: { faction: 'creeper', path: 'fac', req: 'totem', side: 1, name: 'Obsidian Walls', icon: 'item:obsidian', cost: { stone: 120, diamond: 3 }, time: 50, desc: 'All your buildings +40% max health.' },
   // ---- Endermen
   tntCannon: { faction: 'ender', path: 'fac', req: 'crafting', name: 'TNT Cannons', icon: 'bld:tntcannon', cost: { gunpowder: 20, redstone: 20, iron_ingot: 10 }, time: 50, desc: 'Unlocks the TNT Cannon: a water-and-redstone cannon that lobs TNT (5 gunpowder + 4 sand a shot) up to 16 tiles at enemy buildings and mobs.' },
-  supersmelters: { faction: 'ender', path: 'fac', req: 'tntCannon', name: 'Super Smelters', icon: 'item:furnace_lit', cost: { iron_ingot: 40, cobblestone: 128, redstone: 20 }, time: 50, desc: 'Each furnace becomes a hopper-fed furnace array: smelts 4x faster.' },
+  supersmelters: { faction: 'ender', path: 'fac', req: 'tntCannon', name: 'Super Smelters', icon: 'item:furnace_lit', cost: {}, time: 50, desc: 'Unlocks the Super Smelter: a hopper-fed bank of furnaces that smelts 4x as fast as a Crafting Station. (Endermen mine with Silk Touch, so every ore needs smelting.)' },
   hoods: { faction: 'ender', path: 'fac', req: 'tntCannon', side: -1, name: 'Carved Pumpkins', icon: 'item:carved_pumpkin', cost: { oak_planks: 60, iron_ingot: 10 }, time: 40, desc: 'Rain no longer hurts your units.' },
-  pearlMastery: { faction: 'ender', path: 'fac', req: 'tntCannon', side: 1, name: 'Pearl Mastery', icon: 'item:ender_pearl', cost: { ender_pearl: 8 }, time: 45, desc: 'Blink cooldown 8s → 4s, range 8 → 12.' },
+  witchFarm: { faction: 'ender', path: 'fac', req: 'tntCannon', side: 1, name: 'Redstone Farm', icon: 'bld:redstonefarm', cost: {}, time: 45, desc: 'Unlocks the Redstone Farm, a witch farm that can only be built in the swamp. It needs String (from cats or spiders) for its tripwire and dispenser bows.' },
   thieves: { faction: 'ender', path: 'fac', req: 'supersmelters', side: -1, name: 'Silent Hands', icon: 'item:chest', cost: { ender_pearl: 6, redstone: 10 }, time: 45, desc: 'Steal stored objectives in 1s.' },
 };
 // Research costs time only: every upgrade is free, it just takes its time in a lab.
@@ -387,7 +396,7 @@ export const POINT_KEYS = [];
 // place them one at a time; each block takes time / blocks seconds of work.
 // a Roof: 2x2 slab blocks per tile it covers, plus four 13-block log posts
 export function roofBlocks(w, h) { return 4 * w * h + 52; }
-export const BUILD_BLOCKS = { hourglass: 60, wall: 8, craftstation: 9, roof: 315, tntcannon: 44, spawner: 84, storage: 12, crafting_table: 13, mine: 63, furnace: 14, redstonelab: 57, mobfarm: 291, powderfarm: 368, cobblegen: 22, netherportal: 41, beacon: 2, warpedfarm: 150, ironfarm: 130 };
+export const BUILD_BLOCKS = { supersmelter: 40, hourglass: 60, wall: 8, craftstation: 9, roof: 315, tntcannon: 44, spawner: 84, storage: 12, crafting_table: 13, mine: 63, furnace: 14, redstonelab: 57, mobfarm: 291, powderfarm: 368, cobblegen: 22, netherportal: 41, beacon: 2, warpedfarm: 150, ironfarm: 130, redstonefarm: 120 };
 // Endermen move blocks twice as fast, so they also place and remove them twice as fast
 export const PLACE_SPEED = { zombie: 1, creeper: 1, ender: 2 };
 export const BOAT_COST = { oak_planks: 5 };   // Minecraft: 5 planks per boat
@@ -436,7 +445,7 @@ export function buildCost(type, mat, w = 1, h = 1) {
 // The build bar's tabs, in order
 export const BUILD_TABS = [
   { id: 'utility', name: 'Utility', icon: 'item:crafting_table', list: ['craftstation', 'storage', 'redstonelab', 'netherportal'] },
-  { id: 'production', name: 'Production', icon: 'item:iron_pickaxe', list: ['mine', 'mobfarm', 'hourglass', 'powderfarm', 'cobblegen', 'warpedfarm', 'ironfarm'] },
+  { id: 'production', name: 'Production', icon: 'item:iron_pickaxe', list: ['mine', 'mobfarm', 'hourglass', 'powderfarm', 'cobblegen', 'warpedfarm', 'ironfarm', 'redstonefarm', 'supersmelter'] },
   { id: 'defence', name: 'Defences', icon: 'bld:wall', list: ['wall', 'roof', 'tntcannon'] },
   { id: 'orders', name: 'Orders', icon: 'item:compass', list: [], orders: true },   // what selected mobs can be told to do
 ];
