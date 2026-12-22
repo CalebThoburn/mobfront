@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mobfront — a blocky asymmetric RTS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap">
+<script>
+  // Load our own files with a fresh stamp every time so browsers never run a stale
+  // copy after an update (simple static servers and GitHub Pages let them cache).
+  // The import map sends every module import (./data.js etc.) to its stamped URL.
+  (function () {
+    var v = Date.now();
+    var mods = ['main', 'data', 'sim', 'map', 'ai', 'game', 'render', 'models', 'textures', 'net'];
+    var imports = { three: 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js' };
+    mods.forEach(function (m) { imports['./js/' + m + '.js'] = './js/' + m + '.js?v=' + v; });
+    var map = document.createElement('script');
+    map.type = 'importmap';
+    map.textContent = JSON.stringify({ imports: imports });
+    document.head.appendChild(map);
+    var css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = 'style.css?v=' + v;
+    document.head.appendChild(css);
+    document.addEventListener('DOMContentLoaded', function () {
+      var s = document.createElement('script');
+      s.type = 'module'; s.src = 'js/main.js?v=' + v;
+      document.body.appendChild(s);
+    });
+  })();
+</script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+
+<!-- ============================== MENUS ============================== -->
+<div id="menu" class="screen">
+  <div class="menu-box">
+    <h1 class="logo">MOBFRONT</h1>
+    <div class="tagline">Three mobs. One Dragon Egg. Hold it for 30 seconds to win.</div>
+    <label class="field">Your name <input id="name-input" maxlength="16" placeholder="Player"></label>
+    <button id="btn-offline" class="big"><img class="pic" data-pic="item:iron_sword" alt=""> Play vs AI</button>
+    <button id="btn-host" class="big"><img class="pic" data-pic="item:compass" alt=""> Host Online Game</button>
+    <div id="join-box" class="join-box">
+      <input id="join-code" maxlength="5" placeholder="CODE" autocomplete="off">
+      <button id="btn-join">Join</button>
+    </div>
+    <button id="btn-rules" class="big secondary"><img class="pic" data-pic="item:book" alt=""> How to Play</button>
+    <div id="menu-error" class="error"></div>
+    <div class="footnote">Peer-to-peer over WebRTC — no server needed. A fan game; not affiliated with Mojang or Microsoft.</div>
+  </div>
+  <div class="menu-ground"></div>
+</div>
+
+<div id="setup" class="screen">
+  <div class="panel wide">
+    <h2>Choose your faction</h2>
+    <div id="setup-factions" class="fcards"></div>
+    <div class="row center">
+      <span>Opponents:</span>
+      <button data-ais="1" class="toggle">1 AI</button>
+      <button data-ais="2" class="toggle">2 AI</button>
+    </div>
+    <div class="row center">
+      <button id="btn-setup-back" class="secondary">Back</button>
+      <button id="btn-setup-start" class="big">Start Match</button>
+    </div>
+  </div>
+</div>
+
+<div id="lobby" class="screen">
+  <div class="panel wide">
+    <h2>Lobby — room code <span id="lobby-code" class="code"></span></h2>
+    <div class="row center"><input id="lobby-link" readonly class="link"><button id="btn-copy" class="secondary">Copy invite link</button></div>
+    <div id="lobby-slots" class="slots"></div>
+    <h3>Pick your faction</h3>
+    <div id="lobby-factions" class="fcards"></div>
+    <div class="lobby-bottom">
+      <div class="lobby-chat"><div id="lobby-chat-log"></div><input id="lobby-chat-input" placeholder="Chat… (Enter)"></div>
+      <div id="lobby-host-controls" class="row">
+        <button id="btn-add-ai" class="secondary">+ Add AI</button>
+        <button id="btn-start" class="big">Start Game</button>
+      </div>
+      <div id="lobby-wait">Waiting for the host to start…</div>
+      <button id="btn-lobby-leave" class="secondary">Leave</button>
+    </div>
+  </div>
+</div>
+
+<div id="rules" class="screen">
+  <div class="panel wide scroll">
+    <h2>How to Play</h2>
+    <div class="rules-grid">
+      <div>
+        <h3><img class="pic" data-pic="item:dragon_egg" alt=""> Victory</h3>
+        <p>One prize decides the game: the <b>Dragon Egg</b>. The first player to get it and <b>hold it for 30 seconds</b> wins.</p>
+        <p><b>Total Annihilation</b> also wins: destroy every mob and building your rivals own (roofs, walls and Nether outposts included; mobs hiding in a mine pop out when it falls). A player with nothing left is out, and the last one standing wins.</p>
+        <p>The egg sits on the exit portal in <b>the End</b>. Light the stronghold's End portal with 12 Eyes of Ender (12 Ender Pearls + 6 Blaze Rods, from the Nether Fortress) to get there; the exit portal brings you back. Once anyone lights it, it's open for everyone.</p>
+        <p><b>Ender Pearls:</b> the Nether has a teal <b>warped forest</b>, where the only mob that spawns is the enderman. Build a <b>Warped Enderman Farm</b> there (96 Cobblestone, 48 Planks): ~300 endermen an hour, killed for pearls (~150/hour). The Void can recruit them instead, or switch the farm to Kill for pearls.</p>
+        <p>Pick it up with any unit (right-click it). A carrier counts as holding it, and so does your home Storage Pile once you bring it there. Kill the carrier to make it drop the egg; enemies can <b>steal</b> it from your Storage Pile by standing next to it for 6 seconds without being hit. Losing the egg stops the clock, and the next holder starts again from 30.</p>
+        <h3><img class="pic" data-pic="item:iron_pickaxe" alt=""> Economy</h3>
+        <p><b>Research is free:</b> upgrades cost only time in a Redstone Workshop. <b>Villages</b> are full of cats, so creepers can't enter one without the Courage research; villages are also the only place to build an <b>Iron Farm</b> (~320 iron an hour). Zombies have <b>Zombie Leaders</b> (glowing green, 2-5x health, call more zombies when hurt; you start with one) and, after Shields, <b>Shield Zombies</b> that can't be hurt from the front: pick what a farm makes on its panel.</p>
+        <p><b>There is no income.</b> Everything comes from trees, mines, farms and loot. Each faction has one mob that chops, mines, builds and fights. New mobs come only from farms: the <b>Mob Farm</b> (everyone) and the <b>Creeper Farm</b> (creepers). Killing an enemy mob gives you its Minecraft drops. Obsidian (deep underground) needs Diamond Pickaxes, Glass is smelted from Sand dug on beaches, and Blaze Rods come from the spawners in the Nether Fortress. The board is small: bases are <b>60 tiles apart</b>, about a minute's march, and mobs can push through woods at half speed, with forests, 1–2 villages (loot their chests), lava pools, and a Nether that's 1/8 the size and makes a shortcut. The bottom of the screen is your build bar: placing something puts down a blue blueprint, and selected mobs right-clicked onto it build it. Zombies start with a Zombie Spawner Farm; Creepers and Endermen start with a Mob Farm, which makes creepers as often as zombies. Select a farm and right-click a tree, mine or building site to send its new mobs straight to work there. Any order interrupts what a mob is doing, even digging underground. Press <b>Tab</b> (or <img class="pic" data-pic="item:enchanted_book" alt="">) for the research tree: a shared root, then three paths: Tools &amp; Armor, your mob's own path, and Enchanting. Zombies can build a <b>Roof</b> over a whole chunk so nothing under it burns; zombies don't burn in rain. Mobs hidden behind or under things show as silhouettes (blue yours, red enemies). Nobody starts with storage, so build a Storage Pile first. <b>Buildings go up block by block</b>, and only while mobs stand next to them placing blocks (Endermen place twice as fast). Select a building and press <b>Deconstruct</b> to have mobs take it apart: you get the full cost back when the last block comes off. The <b>Your Mobs</b> panel on the right shows a head for every mob, grouped by what it's doing; click a head to select that mob, or a heading to select the whole group. Stone and ores are <b>underground</b>: build a <b>Mine</b> and right-click it with your mobs. Each 16×16-block chunk holds a fixed amount of rock, with coal and iron near the top and gold, redstone and diamonds deeper down. When a chunk is 100% mined, miners tunnel into the next chunk, so every trip gets longer. Zombies mine normally. Creepers blast the rock (the blaster dies) and others haul the drops up. Endermen dig twice as fast but with silk touch, so ore blocks must be smelted, and they get cobblestone from a Cobblestone Generator. Furnaces smelt, the Crafting Table makes planks, and the Redstone Workshop researches upgrades. Your mob cap is 70, the same as Minecraft's hostile mob cap.</p>
+        <h3><img class="pic" data-pic="item:clock" alt=""> World</h3>
+        <p>Days last 2½ minutes, nights 1½. Zombies burn in daylight (1 HP/s) and Endermen are hurt by rain unless they are underground or next to their own buildings. They head for cover by themselves when idle or chopping.</p>
+      </div>
+      <div>
+        <h3><img class="pic" data-pic="item:compass" alt=""> Controls</h3>
+        <table class="keys">
+          <tr><td>Left click / drag</td><td>Select (Shift adds, double-click selects type)</td></tr>
+          <tr><td>Right click</td><td>Move · attack · gather · pick up · rally</td></tr>
+          <tr><td>R T Y U, Z X C V B N M</td><td>Command card buttons, by position</td></tr>
+          <tr><td>Q / E</td><td>Rotate camera</td></tr>
+          <tr><td>Ctrl+1-9, 1-9</td><td>Set / recall control groups</td></tr>
+          <tr><td>H / I / F</td><td>Home pile / idle unit / all units</td></tr>
+          <tr><td>Space</td><td>Center camera on selection</td></tr>
+          <tr><td>WASD, arrows, edge, middle-drag</td><td>Pan camera</td></tr>
+          <tr><td>Wheel</td><td>Zoom</td></tr>
+          <tr><td>K</td><td>Chunk grid (% mined)</td></tr>
+          <tr><td><img class="pic" data-pic="item:grass_block" alt=""> <img class="pic" data-pic="item:netherrack" alt=""> <img class="pic" data-pic="item:end_stone" alt=""></td><td>View the Overworld / Nether / End</td></tr>
+          <tr><td>Enter</td><td>Chat</td></tr>
+        </table>
+      </div>
+    </div>
+    <div id="rules-factions"></div>
+    <div class="row center"><button id="btn-rules-back" class="big">Back</button></div>
+  </div>
+</div>
+
+<!-- ============================== GAME ============================== -->
+<div id="game-root"></div>
+<div id="hud">
+  <div id="topbar">
+    <div class="pill" id="weather"></div>
+    <div class="pill dim" id="gametime"></div>
+    <div class="tools dims">
+      <button id="btn-dim-over" class="on" title="View the Overworld"><img class="pic" data-pic="item:grass_block" alt=""></button>
+      <button id="btn-dim-nether" title="View the Nether"><img class="pic" data-pic="item:netherrack" alt=""></button>
+      <button id="btn-dim-end" title="View the End"><img class="pic" data-pic="item:end_stone" alt=""></button>
+    </div>
+    <div class="tools">
+      <button id="btn-mute" title="Mute"></button>
+    </div>
+  </div>
+  <div id="right-col">
+    <div id="troops">
+      <div class="vp-title">Your Mobs <small id="troop-count"></small></div>
+      <div id="troop-list"></div>
+      <div id="troop-box"></div>
+    </div>
+  </div>
+  <div id="inventory">
+    <div class="inv-tabs">
+      <button class="inv-tab" data-tab="block" title="Building blocks">Blocks</button>
+      <button class="inv-tab" data-tab="res" title="Resources">Resources</button>
+      <button class="inv-tab on" data-tab="all" title="Everything, most first">All</button>
+    </div>
+    <div id="inv-list"></div>
+    <div id="inv-fuel"></div>
+  </div>
+  <div id="events"></div>
+  <div id="mode-hint"></div>
+  <div id="bottom">
+    <canvas id="minimap" width="200" height="200"></canvas>
+    <div id="sel-panel"></div>
+    <div id="build-tabs"></div>
+    <div id="cmd-card"></div>
+  </div>
+  <input id="chat-input" maxlength="120" placeholder="Say something… (Enter to send, Esc to cancel)">
+  <div id="help">
+    <h3>Controls</h3>
+    <p><b>Left-click/drag</b> select · <b>Right-click</b> move/attack/gather/pick up · right-click a <b>Mine</b> with workers to mine</p>
+    <p><b>R T Y U / Z X C V B N M</b> command card buttons, by position (each button shows its key) · <b>Ctrl+#</b> set group · <b>#</b> recall group · <b>H</b> home pile · <b>I</b> idle unit · <b>F</b> all units · <b>Space</b> center</p>
+    <p><b>WASD / arrows / screen edge / middle-drag</b> pan · <b>Wheel</b> zoom · <b>Q E</b> rotate · <b>K</b> chunk grid · <b>Tab</b> research tree · <b>Enter</b> chat</p>
+    <p>Win by holding <b>3 objectives</b> for 30s. Right-click items with a unit to carry them; walk them next to your home Storage Pile to store them. Stand next to an enemy's home pile to steal theirs.</p>
+    <p class="dim">Press F1 or Esc to close.</p>
+  </div>
+</div>
+<div id="tech">
+  <div class="tech-panel">
+    <div class="tech-head"><span><img class="pic" data-pic="item:enchanted_book" alt=""> Research Tree</span><small>Tab or Esc to close · the game keeps running</small><button id="tech-close">×</button></div>
+    <div id="tech-tree"></div>
+    <div id="tech-info"></div>
+  </div>
+</div>
+<div id="selbox"></div>
+<div id="tooltip"></div>
+<div id="gameover" class="overlay"><div class="panel"><div class="go-title"></div><div class="go-sub"></div><button class="big btn-menu">Main Menu</button></div></div>
+<div id="disconnected" class="overlay"><div class="panel"><div class="go-title">Disconnected</div><div class="go-sub">The connection to the host was lost.</div><button class="big btn-menu">Main Menu</button></div></div>
+
+</body>
+</html>
